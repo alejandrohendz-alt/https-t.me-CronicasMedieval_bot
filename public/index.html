@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #1c1c1e; color: white; padding: 20px; }
+        button { padding: 15px 30px; font-size: 18px; margin: 10px; border: none; border-radius: 10px; cursor: pointer; }
+        .btn-play { background: #3498db; color: white; }
+        .btn-move { background: #e67e22; color: white; }
+        #status { margin: 20px 0; font-size: 1.2em; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <h1>🎮 Piedra Papel Tijera</h1>
+    <div id="status">Buscando partida...</div>
+    
+    <div id="lobby">
+        <button class="btn-play" onclick="findMatch()">Buscar Oponente</button>
+    </div>
+
+    <div id="game" class="hidden">
+        <p>Elige tu movimiento:</p>
+        <button class="btn-move" onclick="sendMove('piedra')">🪨 Piedra</button>
+        <button class="btn-move" onclick="sendMove('papel')">📄 Papel</button>
+        <button class="btn-move" onclick="sendMove('tijera')">✂️ Tijera</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        const userId = tg.initDataUnsafe?.user?.id || 'demo_' + Math.random();
+        const username = tg.initDataUnsafe?.user?.username || 'Anonimo';
+        let roomId = null;
+
+        async function findMatch() {
+            document.getElementById('status').innerText = "Conectando...";
+            const res = await fetch('/api/find-match', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ userId, username })
+            });
+            const data = await res.json();
+            
+            if (data.status === 'found') {
+                roomId = data.roomId;
+                document.getElementById('lobby').classList.add('hidden');
+                document.getElementById('game').classList.remove('hidden');
+                document.getElementById('status').innerText = "¡Partida encontrada! Elige tu movimiento.";
+            } else {
+                document.getElementById('status').innerText = "Esperando oponente...";
+                setTimeout(checkMatch, 2000);
+            }
+        }
+
+        async function checkMatch() {
+            if(roomId) return;
+        }
+
+        async function sendMove(move) {
+            document.getElementById('status').innerText = "Esperando resultado...";
+            const res = await fetch('/api/move', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ roomId, userId, move })
+            });
+            const data = await res.json();
+            
+            if (data.status === 'finished') {
+                document.getElementById('game').classList.add('hidden');
+                document.getElementById('status').innerText = `${data.result}!`;
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+        }
+    </script>
+</body>
+</html>
